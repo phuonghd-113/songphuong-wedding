@@ -3,282 +3,19 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 
-interface Song {
-  id: string;
-  title: string;
-  artist: string;
-  duration: string;
-  durationSec: number;
-  subtitle?: string;
-  audioUrl: string;
-}
+import {
+  type Song,
+  type Phase,
+  PHASES_DATA,
+  MASTER_PLAYLIST,
+  formatTime,
+  type WeddingFontStyle,
+  type FontOption,
+  WEDDING_FONTS,
+} from "@/data/wedding-data";
 
-interface Phase {
-  id: number;
-  number: string;
-  title: string;
-  duration: string;
-  description: string;
-  songs: Song[];
-}
-
-const PHASES_DATA: Phase[] = [
-  {
-    id: 1,
-    number: "01",
-    title: "Đón Khách",
-    duration: "45–60 phút",
-    description:
-      "Nhạc tình yêu nhẹ nhàng, lãng mạn đón tiếp quan khách hai họ chuyện trò sum vầy trang trọng",
-    songs: [
-      {
-        id: "p1-1",
-        title: "Until I Found You",
-        artist: "Stephen Sanchez",
-        duration: "02:58",
-        durationSec: 178,
-        subtitle: "Acoustic Pop Lãng Mạn",
-        audioUrl: "/music/until-i-found-you.mp3",
-      },
-      {
-        id: "p1-2",
-        title: "Trộm Vía",
-        artist: "Tình Ca Đính Ước",
-        duration: "03:53",
-        durationSec: 233,
-        subtitle: "Giai Điệu Ngọt Ngào • Chúc Phúc Lứa Đôi",
-        audioUrl: "/music/trom-via.mp3",
-      },
-      {
-        id: "p1-3",
-        title: "Em Đồng Ý (I Do)",
-        artist: "Đức Phúc x 911",
-        duration: "03:23",
-        durationSec: 203,
-        subtitle: "Bản Hit Cưới Quốc Dân",
-        audioUrl: "/music/em-dong-y-i-do.mp3",
-      },
-      {
-        id: "p1-4",
-        title: "Thiên Đường Với Người Mình Thương",
-        artist: "Tình Khúc Hạnh Phúc",
-        duration: "03:38",
-        durationSec: 218,
-        subtitle: "Bình Yên Bên Người Mình Thương",
-        audioUrl: "/music/thien-duong-voi-nguoi-thuong.mp3",
-      },
-      {
-        id: "p1-5",
-        title: "Ánh Nắng Của Anh",
-        artist: "Đức Phúc",
-        duration: "04:24",
-        durationSec: 264,
-        subtitle: "Piano Dịu Êm • Tình Ca Ngọt Ngào",
-        audioUrl: "/music/anh-nang-cua-anh.mp3",
-      },
-      {
-        id: "p1-6",
-        title: "Perfect",
-        artist: "Ed Sheeran",
-        duration: "04:42",
-        durationSec: 282,
-        subtitle: "Tình Khúc Khiêu Vũ Đám Cưới",
-        audioUrl: "/music/perfect-ed-sheeran.mp3",
-      },
-    ],
-  },
-  {
-    id: 2,
-    number: "02",
-    title: "Nghi Lễ",
-    duration: "20–30 phút",
-    description:
-      "Nhạc không lời, hòa tấu trang trọng dâng trào cảm xúc cho khoảnh khắc đính ước thiêng liêng",
-    songs: [
-      {
-        id: "p2-1",
-        title: "Beautiful In White",
-        artist: "Shane Filan (Westlife)",
-        duration: "03:52",
-        durationSec: 232,
-        subtitle: "Khúc Nhạc Bước Vào Lễ Đường (Canon in D)",
-        audioUrl: "/music/beautiful-in-white.mp3",
-      },
-      {
-        id: "p2-2",
-        title: "A Thousand Years (Orchestral)",
-        artist: "Christina Perri & Dàn Dây",
-        duration: "04:48",
-        durationSec: 288,
-        subtitle: "Dàn Dây & Cello • Trao Nhẫn Đính Ước",
-        audioUrl: "/music/a-thousand-years.mp3",
-      },
-      {
-        id: "p2-3",
-        title: "Canon in D (Pachelbel's Canon)",
-        artist: "Cello & Piano Orchestra",
-        duration: "05:02",
-        durationSec: 302,
-        subtitle: "Tuyệt Phẩm Hôn Lễ Thế Giới",
-        audioUrl: "/music/canon-in-d.mp3",
-      },
-      {
-        id: "p2-4",
-        title: "Until I Found You (Violin Ver)",
-        artist: "Dàn Nhạc Dây Sân Khấu",
-        duration: "03:08",
-        durationSec: 188,
-        subtitle: "Violin Solo Trang Trọng • Rót Rượu Giao Bôi",
-        audioUrl: "/music/until-i-found-you-violin.mp3",
-      },
-    ],
-  },
-  {
-    id: 3,
-    number: "03",
-    title: "Chụp Ảnh & Đãi Tiệc",
-    duration: "60–90 phút",
-    description:
-      "Nhạc cưới Việt Nam rộn rã, tươi vui nâng ly chúc phúc và lưu giữ khoảnh khắc cùng bạn bè, hai họ",
-    songs: [
-      {
-        id: "p3-1",
-        title: "Lá Ngọc Cành Vàng",
-        artist: "Nhạc Cưới Sang Trọng",
-        duration: "03:42",
-        durationSec: 222,
-        subtitle: "Xứng Đôi Vừa Lứa • Phúc Lộc Đầy Nhà",
-        audioUrl: "/music/la-ngoc-canh-vang.mp3",
-      },
-      {
-        id: "p3-2",
-        title: "Mối Duyên Vàng",
-        artist: "Giai Điệu Tơ Duyên",
-        duration: "03:37",
-        durationSec: 217,
-        subtitle: "Tơ Hồng Duyên Thắm • Gắn Kết Trăm Năm",
-        audioUrl: "/music/moi-duyen-vang.mp3",
-      },
-      {
-        id: "p3-3",
-        title: "Ngày Đầu Tiên",
-        artist: "Đức Phúc",
-        duration: "03:29",
-        durationSec: 209,
-        subtitle: "Hạnh Phúc Ngập Tràn Ngày Chung Đôi",
-        audioUrl: "/music/ngay-dau-tien.mp3",
-      },
-      {
-        id: "p3-4",
-        title: "Một Nhà",
-        artist: "Da LAB",
-        duration: "03:06",
-        durationSec: 186,
-        subtitle: "Giai Điệu Sum Vầy Gắn Kết Hai Họ",
-        audioUrl: "/music/mot-nha.mp3",
-      },
-      {
-        id: "p3-5",
-        title: "Hơn Cả Yêu",
-        artist: "Đức Phúc",
-        duration: "04:16",
-        durationSec: 256,
-        subtitle: "Lời Thề Nguyện Trọn Đời Bên Nhau",
-        audioUrl: "/music/hon-ca-yeu.mp3",
-      },
-      {
-        id: "p3-6",
-        title: "Xứng Đôi Cưới Thôi",
-        artist: "Lê Thiện Hiếu",
-        duration: "02:26",
-        durationSec: 146,
-        subtitle: "Rộn Ràng Khai Tiệc • Nâng Ly Chúc Mừng",
-        audioUrl: "/music/xung-doi-cuoi-thoi.mp3",
-      },
-      {
-        id: "p3-7",
-        title: "Yêu Là Cưới",
-        artist: "Phát Hồ",
-        duration: "02:59",
-        durationSec: 179,
-        subtitle: "Giai Điệu Rộn Rã Khai Tiệc Mừng",
-        audioUrl: "/music/yeu-la-cuoi.mp3",
-      },
-      {
-        id: "p3-8",
-        title: "Marry You (Violin Ver)",
-        artist: "Bruno Mars (Violin Cover)",
-        duration: "01:33",
-        durationSec: 93,
-        subtitle: "Violin Tươi Vui Chúc Mừng Hạnh Phúc",
-        audioUrl: "/music/marry-you-violin.mp3",
-      },
-    ],
-  },
-];
-
-// Master flattened playlist of all wedding songs in sequence
-const MASTER_PLAYLIST = PHASES_DATA.flatMap((phase) =>
-  phase.songs.map((song) => ({
-    ...song,
-    phaseNumber: phase.number,
-    phaseTitle: phase.title,
-  }))
-);
-
-// Format seconds into MM:SS
-function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
-}
-
-export type WeddingFontStyle =
-  | "great-vibes"
-  | "charmonman"
-  | "charm"
-  | "cormorant-upright"
-  | "dancing-script";
-
-export interface FontOption {
-  id: WeddingFontStyle;
-  name: string;
-  subtitle: string;
-  fontFamily: string;
-}
-
-export const WEDDING_FONTS: FontOption[] = [
-  {
-    id: "great-vibes",
-    name: "Great Vibes",
-    subtitle: "Thư Pháp Lãng Mạn (Khuyên dùng)",
-    fontFamily: "'Great Vibes', cursive",
-  },
-  {
-    id: "charmonman",
-    name: "Charmonman",
-    subtitle: "Hoàng Gia Quý Phái",
-    fontFamily: "'Charmonman', cursive",
-  },
-  {
-    id: "charm",
-    name: "Charm Calligraphy",
-    subtitle: "Chữ Ký Nghệ Thuật",
-    fontFamily: "'Charm', cursive",
-  },
-  {
-    id: "cormorant-upright",
-    name: "Cormorant Royal",
-    subtitle: "Châu Âu Cổ Điển",
-    fontFamily: "'Cormorant Upright', serif",
-  },
-  {
-    id: "dancing-script",
-    name: "Dancing Script",
-    subtitle: "Mềm Mại Trẻ Trung",
-    fontFamily: "'Dancing Script', cursive",
-  },
-];
+export type { Song, Phase, WeddingFontStyle, FontOption };
+export { PHASES_DATA, MASTER_PLAYLIST, formatTime, WEDDING_FONTS };
 
 export type WeddingDateFontStyle =
   | "harmonized-serif"
@@ -814,13 +551,13 @@ export default function WeddingMusicPlayer() {
 
           {/* MAIN STAGE POSTER CONTENT (EXACTLY MATCHING USER REFERENCE IMAGE) */}
           <div className="relative z-10 w-full max-w-6xl xl:max-w-7xl 2xl:max-w-8xl mx-auto px-4 sm:px-8 h-full flex flex-col justify-between items-center text-center py-8 sm:py-12 md:py-14 lg:py-16 xl:py-20 select-none">
-            {/* Header: LỄ ĐÍNH HÔN (Không blur, nét sắc bén, khoảng cách chữ tự nhiên gọn gàng) */}
+            {/* Header: LỄ THÀNH HÔN (Không blur, nét sắc bén, khoảng cách chữ tự nhiên gọn gàng) */}
             <div className="w-full flex flex-col items-center pt-2 sm:pt-4 pb-2 sm:pb-4 md:pb-6 lg:pb-8 xl:pb-10">
               <h1
                 style={{ fontWeight: 900 }}
                 className="font-headline-lg font-black tracking-[0.02em] sm:tracking-[0.03em] text-[#ab293b] text-4xl sm:text-6xl md:text-7xl lg:text-[96px] xl:text-[112px] 2xl:text-[124px] uppercase leading-none"
               >
-                LỄ ĐÍNH HÔN
+                LỄ THÀNH HÔN
               </h1>
             </div>
 
@@ -1117,7 +854,7 @@ export default function WeddingMusicPlayer() {
         </section>
       ) : (
         /* ============================================================== */
-        /* DJ CONTROLLER VIEW (BẢNG ĐIỀU PHỐI ÂM NHẠC LỄ ĐÍNH HÔN)        */
+        /* DJ CONTROLLER VIEW (BẢNG ĐIỀU PHỐI ÂM NHẠC LỄ THÀNH HÔN)       */
         /* ============================================================== */
         <>
           {/* HEADER */}
@@ -1136,7 +873,7 @@ export default function WeddingMusicPlayer() {
                       Hà Phương &amp; Mai Phương
                     </span>
                     <span className="hidden xs:inline-block px-1.5 sm:px-2 py-0.5 rounded-full bg-secondary-fixed/50 font-label-sm text-secondary font-semibold uppercase tracking-wider text-[9px] sm:text-[10px] shrink-0">
-                      LỄ ĐÍNH HÔN
+                      LỄ THÀNH HÔN
                     </span>
                   </div>
                   <p className="hidden md:flex font-label-md text-on-surface-variant items-center gap-1.5 text-xs truncate">
@@ -1144,7 +881,7 @@ export default function WeddingMusicPlayer() {
                       library_music
                     </span>
                     <span className="truncate">
-                      Hệ Thống Điều Khiển Âm Nhạc Lễ Đính Hôn
+                      Hệ Thống Điều Khiển Âm Nhạc Lễ Thành Hôn
                     </span>
                   </p>
                 </div>
@@ -1347,7 +1084,7 @@ export default function WeddingMusicPlayer() {
                       </div>
 
                       <h1 className="font-headline-lg text-2xl sm:text-3xl lg:text-headline-lg text-on-surface font-semibold tracking-tight leading-snug">
-                        Lễ Đính Hôn Hà Phương &amp; Mai Phương
+                        Lễ Thành Hôn Hà Phương &amp; Mai Phương
                       </h1>
 
                       <div className="font-title-md text-sm sm:text-base lg:text-title-md text-primary font-medium flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -1674,7 +1411,7 @@ export default function WeddingMusicPlayer() {
                         </button>
                       </div>
 
-                      {/* CỤM NÚT KÍCH HOẠT NHANH KHOẢNH KHẮC VÀNG TRONG LỄ ĐÍNH HÔN */}
+                      {/* CỤM NÚT KÍCH HOẠT NHANH KHOẢNH KHẮC VÀNG TRONG LỄ THÀNH HÔN */}
                       <div className="pt-3 sm:pt-4 border-t-0 bg-surface-container-low/60 rounded-2xl p-3 sm:p-5">
                         <div className="flex items-center gap-2 mb-2 sm:mb-3">
                           <span className="material-symbols-outlined text-secondary text-[18px] sm:text-[20px]">
@@ -1737,7 +1474,7 @@ export default function WeddingMusicPlayer() {
                             </div>
                             <div>
                               <p className="font-title-md text-xs sm:text-body-md font-bold text-on-surface group-hover:text-on-primary leading-tight">
-                                Trao nhẫn đính hôn
+                                Trao nhẫn cưới
                               </p>
                               <p className="font-body-sm text-[11px] sm:text-body-sm text-on-surface-variant group-hover:text-on-primary/80 truncate">
                                 A Thousand Years Climax
@@ -1780,7 +1517,7 @@ export default function WeddingMusicPlayer() {
                   </div>
                 </div>
 
-                {/* DANH SÁCH CÁC GIAI ĐOẠN LỄ ĐÍNH HÔN THEO TIẾN TRÌNH */}
+                {/* DANH SÁCH CÁC GIAI ĐOẠN LỄ THÀNH HÔN THEO TIẾN TRÌNH */}
                 <div className="space-y-4 sm:space-y-6">
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5 sm:gap-2">
                     <div>
@@ -1788,7 +1525,7 @@ export default function WeddingMusicPlayer() {
                         Danh Sách Theo Tiến Trình
                       </span>
                       <h2 className="font-headline-md text-xl sm:text-2xl lg:text-headline-md text-on-surface font-semibold">
-                        3 Giai Đoạn Âm Nhạc Lễ Đính Hôn
+                        3 Giai Đoạn Âm Nhạc Lễ Thành Hôn
                       </h2>
                     </div>
                     <p className="font-body-sm text-xs sm:text-body-sm text-on-surface-variant">
@@ -1982,7 +1719,7 @@ export default function WeddingMusicPlayer() {
                   </div>
                   <div>
                     <p className="font-title-md text-sm sm:text-title-md text-on-surface font-bold">
-                      Mẹo vận hành âm thanh lễ đính hôn
+                      Mẹo vận hành âm thanh lễ thành hôn
                     </p>
                     <p className="font-body-sm text-xs sm:text-body-sm text-on-surface-variant">
                       Khi đại diện hai họ bắt đầu phát biểu và trao sính lễ,
@@ -2012,7 +1749,7 @@ export default function WeddingMusicPlayer() {
                 volunteer_activism
               </span>
               <span className="font-headline-sm text-xs sm:text-body-md text-on-surface">
-                Hà Phương &amp; Mai Phương • Lễ Đính Hôn Trọn Vẹn Yêu Thương
+                Hà Phương &amp; Mai Phương • Lễ Thành Hôn Trọn Vẹn Yêu Thương
               </span>
             </div>
             <p className="font-body-sm text-[11px] sm:text-body-sm text-on-surface-variant italic">

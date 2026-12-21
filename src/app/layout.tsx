@@ -25,8 +25,8 @@ const dancingScript = Dancing_Script({
 });
 
 export const metadata: Metadata = {
-  title: "Hà Phương & Mai Phương • Lễ Đính Hôn Music Player",
-  description: "Hệ Thống Điều Khiển Âm Nhạc Lễ Đính Hôn - Grand Ballroom",
+  title: "Hà Phương & Mai Phương • Lễ Thành Hôn Music Player",
+  description: "Hệ Thống Điều Khiển Âm Nhạc Lễ Thành Hôn - Grand Ballroom",
 };
 
 export default function RootLayout({
