@@ -4,103 +4,12 @@ import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 
 import {
-  type Song,
-  type Phase,
   PHASES_DATA,
   MASTER_PLAYLIST,
   formatTime,
-  type WeddingFontStyle,
-  type FontOption,
-  WEDDING_FONTS,
 } from "@/data/wedding-data";
 
-export type { Song, Phase, WeddingFontStyle, FontOption };
-export { PHASES_DATA, MASTER_PLAYLIST, formatTime, WEDDING_FONTS };
-
-export type WeddingDateFontStyle =
-  | "harmonized-serif"
-  | "cormorant-royal"
-  | "cinzel-royal"
-  | "montserrat-modern";
-
-export interface WeddingDateFontOption {
-  id: WeddingDateFontStyle;
-  name: string;
-  subtitle: string;
-  dateFontFamily: string;
-  lunarFontFamily: string;
-  dateWeight: string;
-  lunarWeight: string;
-  dateTracking: string;
-  lunarTracking: string;
-}
-
-export const WEDDING_DATE_FONTS: WeddingDateFontOption[] = [
-  {
-    id: "harmonized-serif",
-    name: "Playfair Cân Đối",
-    subtitle: "Thanh Lịch & Quý Phái (Khuyên dùng)",
-    dateFontFamily: "'Montserrat', sans-serif",
-    lunarFontFamily: "'Playfair Display', Georgia, serif",
-    dateWeight: "500",
-    lunarWeight: "500",
-    dateTracking: "0.14em",
-    lunarTracking: "0.08em",
-  },
-  {
-    id: "cormorant-royal",
-    name: "Cormorant Royal",
-    subtitle: "Châu Âu Cổ Điển",
-    dateFontFamily: "'Cormorant Garamond', 'Cormorant Upright', serif",
-    lunarFontFamily: "'Cormorant Garamond', 'Cormorant Upright', serif",
-    dateWeight: "600",
-    lunarWeight: "500",
-    dateTracking: "0.18em",
-    lunarTracking: "0.12em",
-  },
-  {
-    id: "cinzel-royal",
-    name: "Cinzel Hoàng Gia",
-    subtitle: "Khắc Đá Uy Nghi",
-    dateFontFamily: "'Cinzel', Georgia, serif",
-    lunarFontFamily: "'Cormorant Garamond', serif",
-    dateWeight: "600",
-    lunarWeight: "500",
-    dateTracking: "0.20em",
-    lunarTracking: "0.10em",
-  },
-  {
-    id: "montserrat-modern",
-    name: "Montserrat Hiện Đại",
-    subtitle: "Tối Giản Tinh Tế",
-    dateFontFamily: "'Montserrat', sans-serif",
-    lunarFontFamily: "'Montserrat', sans-serif",
-    dateWeight: "500",
-    lunarWeight: "400",
-    dateTracking: "0.20em",
-    lunarTracking: "0.12em",
-  },
-];
-
 export default function WeddingMusicPlayer() {
-  // Navigation mode: "timeline-player" (Bảng điều khiển) or "presentation" (Trình chiếu)
-  const [activeTab, setActiveTab] = useState<"timeline-player" | "presentation">(
-    "timeline-player"
-  );
-
-  // Wedding calligraphy font selection for presentation mode
-  const [selectedFont, setSelectedFont] = useState<WeddingFontStyle>("great-vibes");
-  const [showFontMenu, setShowFontMenu] = useState<boolean>(false);
-  const activeFont =
-    WEDDING_FONTS.find((f) => f.id === selectedFont) || WEDDING_FONTS[0];
-
-  // Wedding date font style for presentation mode
-  const [selectedDateFont, setSelectedDateFont] =
-    useState<WeddingDateFontStyle>("harmonized-serif");
-  const activeDateFont =
-    WEDDING_DATE_FONTS.find((f) => f.id === selectedDateFont) ||
-    WEDDING_DATE_FONTS[0];
-
   // Playback state
   const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(0); // Bắt đầu từ bài 1: Until I Found You
   const [currentSeconds, setCurrentSeconds] = useState<number>(0);
@@ -111,7 +20,6 @@ export default function WeddingMusicPlayer() {
   const [volume, setVolume] = useState<number>(85);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [isFadingOut, setIsFadingOut] = useState<boolean>(false);
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fadeIntervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -158,133 +66,9 @@ export default function WeddingMusicPlayer() {
     handleNextSong();
   };
 
-  // Lắng nghe phím Escape (ESC) để thoát nhanh khỏi chế độ Trình Chiếu Sân Khấu về Bảng Điều Khiển
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && activeTab === "presentation") {
-        setActiveTab("timeline-player");
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeTab]);
-
-  // SCREEN WAKE LOCK & KEEP-ALIVE: Ngăn Smart TV, màn hình LED và laptop tự động tắt màn hình (Display Sleep)
-  const videoKeepAliveRef = useRef<HTMLVideoElement | null>(null);
-
-  useEffect(() => {
-    if (activeTab !== "presentation") return;
-
-    let wakeLockSentinel: any = null;
-
-    // 1. Chuẩn W3C Screen Wake Lock API (Hỗ trợ Chrome, Edge, Safari 16.4+, Android TV, Samsung Browser)
-    const requestWakeLock = async () => {
-      if ("wakeLock" in navigator) {
-        try {
-          wakeLockSentinel = await (navigator as any).wakeLock.request("screen");
-        } catch (err) {
-          console.warn("Screen Wake Lock could not be acquired:", err);
-        }
-      }
-    };
-
-    requestWakeLock();
-
-    // Tự động kích hoạt lại khi người dùng quay lại tab trình duyệt
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible" && activeTab === "presentation") {
-        requestWakeLock();
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    // 2. Fallback Media Stream Keep-Alive cho Smart TV (LG webOS, Samsung Tizen TV, v.v.)
-    // Hệ điều hành Smart TV luôn giữ màn hình sáng khi phát hiện có luồng video đang chạy
-    let stream: MediaStream | null = null;
-    let animId: number;
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = 2;
-      canvas.height = 2;
-      const ctx = canvas.getContext("2d");
-
-      let toggle = false;
-      const tick = () => {
-        if (ctx) {
-          toggle = !toggle;
-          ctx.fillStyle = toggle ? "#000000" : "#020202";
-          ctx.fillRect(0, 0, 2, 2);
-        }
-        animId = requestAnimationFrame(tick);
-      };
-      tick();
-
-      if ("captureStream" in canvas && videoKeepAliveRef.current) {
-        stream = (canvas as any).captureStream(1); // 1 khung hình/giây, tối ưu 0% CPU
-        videoKeepAliveRef.current.srcObject = stream;
-        videoKeepAliveRef.current.play().catch(() => {});
-      }
-    } catch (e) {
-      console.warn("TV keep-alive video stream error:", e);
-    }
-
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      cancelAnimationFrame(animId);
-      if (wakeLockSentinel) {
-        wakeLockSentinel.release().catch(() => {});
-        wakeLockSentinel = null;
-      }
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
-      }
-      if (videoKeepAliveRef.current) {
-        videoKeepAliveRef.current.srcObject = null;
-      }
-    };
-  }, [activeTab]);
-
-  // Typewriter effect for presentation screen thank you message
-  // "Xin cảm ơn hai bên gia đình đã yêu thương và vun đắp cho chúng con"
-  // Runs character-by-character, pauses 2 seconds at the end, then repeats!
-  const THANK_YOU_MESSAGE =
-    "Chúng con xin cảm ơn ba mẹ và hai bên gia đình đã yêu thương và vun đắp cho chúng con!";
-  const [typewriterIndex, setTypewriterIndex] = useState<number>(0);
-  const [isTypewriterFading, setIsTypewriterFading] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (activeTab !== "presentation") return;
-
-    let timer: NodeJS.Timeout;
-
-    if (typewriterIndex < THANK_YOU_MESSAGE.length) {
-      // Type out character by character (60ms)
-      timer = setTimeout(() => {
-        setTypewriterIndex((prev) => prev + 1);
-      }, 60);
-    } else {
-      // Reached full sentence: pause for 2 seconds (2000ms), then reset and loop!
-      timer = setTimeout(() => {
-        setIsTypewriterFading(true);
-        setTimeout(() => {
-          setTypewriterIndex(0);
-          setIsTypewriterFading(false);
-        }, 300);
-      }, 2000);
-    }
-
-    return () => clearTimeout(timer);
-  }, [typewriterIndex, activeTab]);
-
   // Toggle Play / Pause
   const togglePlayPause = () => {
     setIsPlaying(!isPlaying);
-  };
-
-  // Switch to presentation mode and auto-play sequentially
-  const handleEnterPresentation = () => {
-    setActiveTab("presentation");
-    setIsPlaying(true);
   };
 
   // Chuyển sang bài tiếp theo (tự động quay lại bài đầu tiên khi hết playlist)
@@ -406,19 +190,6 @@ export default function WeddingMusicPlayer() {
     }
   };
 
-  // Toggle fullscreen
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
-    } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-        setIsFullscreen(false);
-      }
-    }
-  };
-
   const currentPhaseObj = PHASES_DATA.find((p) => p.id === activePhaseId);
 
   return (
@@ -432,431 +203,8 @@ export default function WeddingMusicPlayer() {
         onEnded={handleAudioEnded}
       />
       {/* ============================================================== */}
-      {/* PRESENTATION MODE (CHẾ ĐỘ TRÌNH CHIẾU SÂN KHẤU HÔN LỄ)        */}
+      {/* DJ CONTROLLER VIEW (BẢNG ĐIỀU PHỐI ÂM NHẠC LỄ THÀNH HÔN)       */}
       {/* ============================================================== */}
-      {activeTab === "presentation" ? (
-        <section
-          className="fixed inset-0 z-50 w-screen h-screen overflow-hidden flex flex-col justify-center items-center bg-gradient-to-b from-[#fff6f4] via-[#fde9e7] to-[#fadad7] transition-all duration-300"
-        >
-          {/* INVISIBLE VIDEO KEEP-ALIVE: Ngăn Smart TV / Laptop tắt màn hình hoặc kích hoạt Screensaver */}
-          <video
-            ref={videoKeepAliveRef}
-            muted
-            playsInline
-            loop
-            aria-hidden="true"
-            className="sr-only pointer-events-none opacity-0 absolute w-1 h-1"
-          />
-
-          {/* NÚT THOÁT KÍN ĐÁO: Ẩn trên màn LED, chỉ hiện khi rê chuột lên góc trên bên phải hoặc nhấn ESC */}
-          <button
-            type="button"
-            onClick={() => setActiveTab("timeline-player")}
-            title="Thoát chế độ trình chiếu sân khấu (Nhấn phím ESC)"
-            className="fixed top-4 right-4 z-50 px-3.5 py-1.5 rounded-full bg-black/25 hover:bg-black/80 text-white/80 hover:text-white font-label-md text-xs backdrop-blur-md opacity-0 hover:opacity-100 transition-opacity duration-300 flex items-center gap-1.5 cursor-pointer shadow-sm select-none"
-          >
-            <span className="material-symbols-outlined text-[15px]">close</span>
-            <span>Thoát Trình Chiếu (ESC)</span>
-          </button>
-          {/* BACKGROUND DECORATIONS: FLOATING HEARTS & MIST */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden">
-            {/* Soft pink watercolor mist/mountain at bottom */}
-            <div className="absolute bottom-0 left-0 right-0 h-48 sm:h-64 bg-gradient-to-t from-[#f6bdc4]/30 via-[#f9d1d6]/20 to-transparent blur-xl"></div>
-
-            {/* Watercolor Mountain Silhouette SVG */}
-            <svg
-              className="absolute bottom-0 left-0 right-0 w-full h-36 sm:h-52 opacity-25"
-              viewBox="0 0 1440 320"
-              preserveAspectRatio="none"
-            >
-              <path
-                fill="#f09ca8"
-                d="M0,192L48,197.3C96,203,192,213,288,208C384,203,480,181,576,181.3C672,181,768,203,864,218.7C960,235,1056,245,1152,229.3C1248,213,1344,171,1392,149.3L1440,128L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"
-              ></path>
-            </svg>
-
-            {/* TOP RIGHT: FLOATING WATERCOLOR HEARTS */}
-            <div className="absolute top-4 right-4 sm:top-8 sm:right-10 flex items-start gap-1 sm:gap-2 opacity-80 animate-pulse">
-              <svg
-                width="64"
-                height="64"
-                viewBox="0 0 24 24"
-                className="w-10 h-10 sm:w-16 sm:h-16 text-[#f59ea8] fill-current drop-shadow-sm -rotate-12 transform"
-              >
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-              </svg>
-              <svg
-                width="44"
-                height="44"
-                viewBox="0 0 24 24"
-                className="w-7 h-7 sm:w-11 sm:h-11 text-[#f8b4bc] fill-current drop-shadow-sm rotate-12 transform mt-2"
-              >
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-              </svg>
-            </div>
-
-            {/* BOTTOM LEFT: FLOATING WATERCOLOR HEART BALLOONS */}
-            <div className="absolute bottom-12 left-4 sm:bottom-16 sm:left-12 opacity-85 pointer-events-none">
-              <div className="relative">
-                {/* Heart Balloon 1 */}
-                <svg
-                  width="72"
-                  height="72"
-                  viewBox="0 0 24 24"
-                  className="w-12 h-12 sm:w-16 sm:h-16 text-[#f28e9a] fill-current drop-shadow-md -rotate-6 transform"
-                >
-                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                </svg>
-                {/* Balloon string 1 */}
-                <svg
-                  className="w-8 h-16 sm:w-10 sm:h-20 text-[#d48b94]"
-                  viewBox="0 0 50 100"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <path d="M25,0 Q10,40 30,70 T20,100" />
-                </svg>
-
-                {/* Heart Balloon 2 (small) */}
-                <div className="absolute -top-6 left-8 sm:left-10">
-                  <svg
-                    width="54"
-                    height="54"
-                    viewBox="0 0 24 24"
-                    className="w-9 h-9 sm:w-12 sm:h-12 text-[#f6abb3] fill-current drop-shadow-sm rotate-12 transform"
-                  >
-                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                  </svg>
-                  <svg
-                    className="w-6 h-14 sm:w-8 sm:h-16 text-[#d48b94]"
-                    viewBox="0 0 50 100"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                  >
-                    <path d="M25,0 Q35,40 15,70 T25,100" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            {/* CENTER SILHOUETTE: LARGE CHINESE "SONG HỶ" (DOUBLE HAPPINESS 囍) */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
-              <span className="text-[#f7b4af]/22 font-serif text-[240px] xs:text-[320px] sm:text-[440px] md:text-[540px] lg:text-[620px] leading-none transform translate-y-1 sm:translate-y-2 md:translate-y-3 lg:translate-y-4">
-                囍
-              </span>
-            </div>
-          </div>
-
-          {/* MAIN STAGE POSTER CONTENT (EXACTLY MATCHING USER REFERENCE IMAGE) */}
-          <div className="relative z-10 w-full max-w-6xl xl:max-w-7xl 2xl:max-w-8xl mx-auto px-4 sm:px-8 h-full flex flex-col justify-between items-center text-center py-8 sm:py-12 md:py-14 lg:py-16 xl:py-20 select-none">
-            {/* Header: LỄ THÀNH HÔN (Không blur, nét sắc bén, khoảng cách chữ tự nhiên gọn gàng) */}
-            <div className="w-full flex flex-col items-center pt-2 sm:pt-4 pb-2 sm:pb-4 md:pb-6 lg:pb-8 xl:pb-10">
-              <h1
-                style={{ fontWeight: 900 }}
-                className="font-headline-lg font-black tracking-[0.02em] sm:tracking-[0.03em] text-[#ab293b] text-4xl sm:text-6xl md:text-7xl lg:text-[96px] xl:text-[112px] 2xl:text-[124px] uppercase leading-none"
-              >
-                LỄ THÀNH HÔN
-              </h1>
-            </div>
-
-            {/* COUPLE NAMES & INTERTWINED WEDDING RINGS (Tầng giữa: hạ xuống trang nhã, không đè chữ) */}
-            <div className="w-full flex items-center justify-center gap-3 sm:gap-6 md:gap-10 lg:gap-14 py-1 sm:py-2 my-auto">
-              {/* Left Column: Mai Phương */}
-              <div className="flex-1 flex flex-col items-center sm:items-end text-center sm:text-right">
-                <span
-                  style={{ fontFamily: activeFont.fontFamily }}
-                  className="font-cursive text-5xl sm:text-[88px] md:text-[116px] lg:text-[144px] xl:text-[162px] text-[#e25757] font-normal leading-[0.88] drop-shadow-xs"
-                >
-                  Mai
-                </span>
-                <span
-                  style={{ fontFamily: activeFont.fontFamily }}
-                  className="font-cursive text-5xl sm:text-[88px] md:text-[116px] lg:text-[144px] xl:text-[162px] text-[#e25757] font-normal leading-[0.88] drop-shadow-xs mt-1.5 sm:mt-3"
-                >
-                  Phương
-                </span>
-              </div>
-
-              {/* Center Column: Luxurious Intertwined Wedding Rings with 3D Rotation Animation */}
-              <div className="shrink-0 px-2 sm:px-4 md:px-6 flex items-center justify-center">
-                <style>{`
-                  @keyframes ringSpin3D {
-                    0% {
-                      transform: perspective(600px) rotateX(12deg) rotate(0deg);
-                    }
-                    100% {
-                      transform: perspective(600px) rotateX(12deg) rotate(360deg);
-                    }
-                  }
-                `}</style>
-                <div
-                  className="relative w-32 h-28 sm:w-40 sm:h-36 md:w-52 md:h-44 lg:w-64 lg:h-54 xl:w-72 xl:h-60 flex items-center justify-center select-none"
-                  style={{
-                    animation: "ringSpin3D 14s linear infinite",
-                    transformOrigin: "center center",
-                  }}
-                >
-                  {/* Ambient Golden Halo Behind Rings */}
-                  <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[#f5be50]/15 to-[#ff7d8d]/15 blur-lg pointer-events-none scale-110"></div>
-                  <svg
-                    viewBox="0 0 240 180"
-                    className="w-full h-full drop-shadow-[0_8px_20px_rgba(200,90,40,0.22)]"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    {/* Gradients and Filters */}
-                    <defs>
-                      {/* 18K Yellow Gold Metallic Gradient */}
-                      <linearGradient id="goldGradientRing" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#fff8df" />
-                        <stop offset="18%" stopColor="#f7cd6a" />
-                        <stop offset="42%" stopColor="#cf911f" />
-                        <stop offset="68%" stopColor="#ffea9f" />
-                        <stop offset="85%" stopColor="#bd7a10" />
-                        <stop offset="100%" stopColor="#f0bf57" />
-                      </linearGradient>
-
-                      {/* Rose Gold Metallic Gradient */}
-                      <linearGradient id="roseGoldGradientRing" x1="100%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#fff2ef" />
-                        <stop offset="22%" stopColor="#f8b6a9" />
-                        <stop offset="48%" stopColor="#cf7263" />
-                        <stop offset="72%" stopColor="#feddd6" />
-                        <stop offset="88%" stopColor="#b45849" />
-                        <stop offset="100%" stopColor="#f39d8e" />
-                      </linearGradient>
-
-                      {/* Solitaire Diamond Facet Gradients */}
-                      <linearGradient id="diamondCrownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#ffffff" />
-                        <stop offset="40%" stopColor="#eef6fc" />
-                        <stop offset="70%" stopColor="#cfe6f8" />
-                        <stop offset="100%" stopColor="#b1d7f5" />
-                      </linearGradient>
-                      <linearGradient id="diamondPavilionGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="#d1e8fa" />
-                        <stop offset="50%" stopColor="#ffffff" />
-                        <stop offset="100%" stopColor="#fde4b8" />
-                      </linearGradient>
-                      <radialGradient id="starSparkleGlow" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stopColor="#ffffff" />
-                        <stop offset="50%" stopColor="#ffe699" stopOpacity="0.9" />
-                        <stop offset="100%" stopColor="#e25757" stopOpacity="0" />
-                      </radialGradient>
-                    </defs>
-
-                    {/* 1. Ring 2 (Rose Gold Band) - Back Segment (Behind Ring 1) */}
-                    <g transform="translate(136, 102)">
-                      {/* Outer Band Shadow & Body */}
-                      <ellipse
-                        cx="0"
-                        cy="0"
-                        rx="44"
-                        ry="38"
-                        transform="rotate(24)"
-                        stroke="url(#roseGoldGradientRing)"
-                        strokeWidth="8"
-                        fill="none"
-                      />
-                      {/* Inner Gloss Rim */}
-                      <ellipse
-                        cx="0"
-                        cy="0"
-                        rx="39.5"
-                        ry="34"
-                        transform="rotate(24)"
-                        stroke="#ffffff"
-                        strokeOpacity="0.6"
-                        strokeWidth="1.2"
-                        fill="none"
-                      />
-                    </g>
-
-                    {/* 2. Ring 1 (Yellow Gold Engagement Ring with Solitaire Diamond) */}
-                    <g transform="translate(86, 96)">
-                      {/* Ring 1 Band */}
-                      <ellipse
-                        cx="0"
-                        cy="0"
-                        rx="44"
-                        ry="38"
-                        transform="rotate(-24)"
-                        stroke="url(#goldGradientRing)"
-                        strokeWidth="8.5"
-                        fill="none"
-                      />
-                      {/* Ring 1 Inner Bevel Rim */}
-                      <ellipse
-                        cx="0"
-                        cy="0"
-                        rx="39"
-                        ry="33.5"
-                        transform="rotate(-24)"
-                        stroke="#ffffff"
-                        strokeOpacity="0.75"
-                        strokeWidth="1.4"
-                        fill="none"
-                      />
-                      {/* Specular White Curve */}
-                      <path
-                        d="M -30,-15 A 44 38 0 0 1 0,-38"
-                        transform="rotate(-24)"
-                        stroke="#ffffff"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        fill="none"
-                      />
-
-                      {/* Prong Setting Base at Top */}
-                      <g transform="translate(0, -38)">
-                        {/* 4 Gold Prongs holding diamond */}
-                        <path
-                          d="M -12,2 L -8,-8 M 12,2 L 8,-8 M -5,4 L -2,-10 M 5,4 L 2,-10"
-                          stroke="url(#goldGradientRing)"
-                          strokeWidth="3.2"
-                          strokeLinecap="round"
-                        />
-
-                        {/* Solitaire Brilliant Cut Diamond */}
-                        <g transform="translate(0, -14)">
-                          {/* Pavilion (Lower facet cone) */}
-                          <polygon
-                            points="0,8 -14,-4 14,-4"
-                            fill="url(#diamondPavilionGrad)"
-                            stroke="#8ba4b8"
-                            strokeWidth="0.8"
-                          />
-                          {/* Crown facets */}
-                          <polygon
-                            points="-14,-4 -9,-14 9,-14 14,-4"
-                            fill="url(#diamondCrownGrad)"
-                            stroke="#8ba4b8"
-                            strokeWidth="0.8"
-                          />
-                          {/* Center Crown Table */}
-                          <polygon
-                            points="-6,-14 6,-14 9,-4 0,-4"
-                            fill="#ffffff"
-                            stroke="#9cb5c9"
-                            strokeWidth="0.6"
-                          />
-                          <polygon
-                            points="0,-4 -9,-4 -6,-14"
-                            fill="#e3f2fd"
-                            stroke="#9cb5c9"
-                            strokeWidth="0.6"
-                          />
-                          {/* Facet lines */}
-                          <line x1="0" y1="-14" x2="0" y2="8" stroke="#ffffff" strokeWidth="1" />
-                          <line x1="-9" y1="-14" x2="-4" y2="-4" stroke="#ffffff" strokeWidth="0.8" />
-                          <line x1="9" y1="-14" x2="4" y2="-4" stroke="#ffffff" strokeWidth="0.8" />
-
-                          {/* Sparkling Diamond Star Glint (Animated ✦) */}
-                          <g transform="translate(7, -15)" className="animate-diamond-sparkle">
-                            <path
-                              d="M 0,-14 Q 1.5,-2 14,0 Q 1.5,2 0,14 Q -1.5,2 -14,0 Q -1.5,-2 0,-14 Z"
-                              fill="url(#starSparkleGlow)"
-                            />
-                            <circle cx="0" cy="0" r="3" fill="#ffffff" />
-                            <circle cx="0" cy="0" r="1.2" fill="#fff5d1" />
-                          </g>
-                        </g>
-                      </g>
-                    </g>
-
-                    {/* 3. Ring 2 (Front Overlap Section to create realistic 3D Interlocking) */}
-                    <g transform="translate(136, 102)">
-                      {/* Overlapping front arc passing through Ring 1 */}
-                      <path
-                        d="M -38,-12 A 44 38 0 0 1 -10,-36"
-                        transform="rotate(24)"
-                        stroke="url(#roseGoldGradientRing)"
-                        strokeWidth="8"
-                        strokeLinecap="round"
-                        fill="none"
-                      />
-                      {/* Front Specular Highlight */}
-                      <path
-                        d="M -34,-16 A 44 38 0 0 1 -14,-34"
-                        transform="rotate(24)"
-                        stroke="#ffffff"
-                        strokeOpacity="0.75"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        fill="none"
-                      />
-                    </g>
-                  </svg>
-                </div>
-              </div>
-
-              {/* Right Column: Hà Phương */}
-              <div className="flex-1 flex flex-col items-center sm:items-start text-center sm:text-left">
-                <span
-                  style={{ fontFamily: activeFont.fontFamily }}
-                  className="font-cursive text-5xl sm:text-[88px] md:text-[116px] lg:text-[144px] xl:text-[162px] text-[#e25757] font-normal leading-[0.88] drop-shadow-xs"
-                >
-                  Hà
-                </span>
-                <span
-                  style={{ fontFamily: activeFont.fontFamily }}
-                  className="font-cursive text-5xl sm:text-[88px] md:text-[116px] lg:text-[144px] xl:text-[162px] text-[#e25757] font-normal leading-[0.88] drop-shadow-xs mt-1.5 sm:mt-3"
-                >
-                  Phương
-                </span>
-              </div>
-            </div>
-
-            {/* Bottom Group: Thank-You Message + Date & Lunar Date (Định vị phía dưới cân đối, thanh lịch) */}
-            <div className="w-full flex flex-col items-center justify-center space-y-3 sm:space-y-4 md:space-y-5 pb-3 sm:pb-5 md:pb-6 lg:pb-8">
-              {/* Heartwarming Thank-You Message in Cursive with Typewriter Animation (Strictly 1 line) */}
-              <div className="w-full max-w-5xl mx-auto flex items-center justify-center min-h-[36px] sm:min-h-[44px] md:min-h-[52px] px-2 overflow-visible">
-                <p
-                  style={{ fontFamily: activeFont.fontFamily }}
-                  className={`font-cursive text-sm sm:text-base md:text-xl lg:text-2xl xl:text-[34px] 2xl:text-[38px] text-[#d95252] italic whitespace-nowrap leading-none drop-shadow-xs text-center transition-opacity duration-300 ${
-                    isTypewriterFading ? "opacity-0" : "opacity-100"
-                  }`}
-                >
-                  {THANK_YOU_MESSAGE.slice(0, typewriterIndex)}
-                  {typewriterIndex < THANK_YOU_MESSAGE.length && (
-                    <span className="inline-block w-0.5 h-3.5 sm:h-5 bg-[#d95252]/80 ml-1.5 align-middle animate-pulse" />
-                  )}
-                </p>
-              </div>
-
-              {/* Date & Lunar Date */}
-              <div className="flex flex-col items-center justify-center space-y-1 sm:space-y-1.5 select-none">
-                <p
-                  style={{
-                    fontFamily: activeDateFont.dateFontFamily,
-                    fontWeight: activeDateFont.dateWeight,
-                    letterSpacing: activeDateFont.dateTracking,
-                  }}
-                  className="text-2xl sm:text-3xl md:text-4xl lg:text-[44px] xl:text-[52px] 2xl:text-[58px] text-[#782230] leading-none drop-shadow-[0_1px_1px_rgba(255,255,255,0.7)]"
-                >
-                  28.10.2026
-                </p>
-                <p
-                  style={{
-                    fontFamily: activeDateFont.lunarFontFamily,
-                    fontWeight: activeDateFont.lunarWeight,
-                    letterSpacing: activeDateFont.lunarTracking,
-                  }}
-                  className="text-xs sm:text-sm md:text-base lg:text-[19px] xl:text-[23px] 2xl:text-[25px] text-[#8c2b3c] leading-normal"
-                >
-                  19.09 (Bính Ngọ)
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-      ) : (
-        /* ============================================================== */
-        /* DJ CONTROLLER VIEW (BẢNG ĐIỀU PHỐI ÂM NHẠC LỄ THÀNH HÔN)       */
-        /* ============================================================== */
-        <>
           {/* HEADER */}
           <header className="fixed top-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-xl shadow-[0_1px_8px_rgba(212,163,89,0.08)]">
             <div className="h-16 sm:h-20 w-full px-3 sm:px-6 lg:px-8 max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-4 border-b border-surface-container-high/80">
@@ -887,124 +235,22 @@ export default function WeddingMusicPlayer() {
                 </div>
               </div>
 
-              {/* Desktop/Tablet Navigation Pills */}
+              {/* Desktop/Tablet Live Status Pill */}
               <div className="hidden md:flex items-center gap-3 shrink-0">
-                <nav className="flex items-center p-1 bg-surface-container-low/90 rounded-full border border-surface-container-high/60 shadow-inner">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("timeline-player")}
-                    className={`px-3 py-1.5 rounded-full font-label-lg text-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer ${
-                      activeTab === "timeline-player"
-                        ? "bg-surface-container-lowest text-primary font-bold shadow-sm"
-                        : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container/60"
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[16px]">
-                      queue_music
-                    </span>
-                    <span>Phát Nhạc Theo Giai Đoạn</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleEnterPresentation}
-                    className={`px-3.5 py-1.5 rounded-full font-label-lg text-xs flex items-center gap-1.5 transition-all shrink-0 cursor-pointer bg-primary text-on-primary font-bold shadow-sm hover:opacity-95`}
-                  >
-                    <span className="material-symbols-outlined text-[16px]">
-                      slideshow
-                    </span>
-                    <span>Bật Chế Độ Trình Chiếu</span>
-                  </button>
-                </nav>
-
-                <div className="hidden 2xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-tertiary-fixed/40 border border-tertiary/20 text-on-tertiary-fixed-variant shrink-0">
+                <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-tertiary-fixed/40 border border-tertiary/20 text-on-tertiary-fixed-variant shrink-0">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75"></span>
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-tertiary"></span>
                   </span>
                   <span className="font-label-md font-semibold text-xs tracking-wide truncate">
-                    Đang phát: Giai Đoạn {currentPhaseObj?.number || "02"} -{" "}
-                    {currentPhaseObj?.title || "Nghi Lễ"}
+                    Đang phát: Giai Đoạn {currentPhaseObj?.number || "01"} -{" "}
+                    {currentPhaseObj?.title || "Đón Khách"}
                   </span>
                 </div>
               </div>
 
-              {/* Right Controls: Mobile Tab Toggle, Volume, Fullscreen */}
+              {/* Right Controls: Volume */}
               <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                {/* Mobile Tab Toggle Button */}
-                <button
-                  type="button"
-                  onClick={handleEnterPresentation}
-                  className="flex md:hidden items-center gap-1 px-2.5 py-1 rounded-xl bg-primary text-on-primary font-label-md text-xs font-semibold shadow-xs cursor-pointer"
-                  title="Bật Chế Độ Trình Chiếu"
-                >
-                  <span className="material-symbols-outlined text-[16px]">
-                    slideshow
-                  </span>
-                  <span>Trình Chiếu</span>
-                </button>
-
-                {/* BỘ CHỌN PHÔNG CHỮ SÂN KHẤU (ĐÃ CHUYỂN TỪ PREVIEW VỀ SETTING) */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setShowFontMenu(!showFontMenu)}
-                    title="Đổi kiểu phông chữ nghệ thuật sân khấu LED"
-                    className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-surface-container-low/90 hover:bg-surface-container text-on-surface font-label-md text-xs font-semibold border border-surface-container-high/60 transition-colors shadow-sm cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[17px] text-primary">
-                      font_download
-                    </span>
-                    <span className="hidden sm:inline text-on-surface-variant font-normal">
-                      Phông Sân Khấu:
-                    </span>
-                    <span className="text-primary font-bold">{activeFont.name}</span>
-                    <span className="material-symbols-outlined text-[14px]">
-                      {showFontMenu ? "expand_less" : "expand_more"}
-                    </span>
-                  </button>
-
-                  {/* Dropdown Menu */}
-                  {showFontMenu && (
-                    <div className="absolute right-0 top-full mt-2 w-72 bg-white/95 backdrop-blur-xl rounded-2xl p-2.5 shadow-[0_15px_40px_rgba(156,62,84,0.18)] border border-primary/20 z-50 flex flex-col gap-1">
-                      <div className="px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-primary border-b border-primary/10">
-                        Chọn Phông Chữ Sân Khấu LED
-                      </div>
-                      {WEDDING_FONTS.map((font) => (
-                        <button
-                          key={font.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedFont(font.id);
-                            setShowFontMenu(false);
-                          }}
-                          className={`flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer ${
-                            selectedFont === font.id
-                              ? "bg-primary-fixed/30 text-primary font-bold border border-primary/30"
-                              : "hover:bg-surface-container-low text-on-surface"
-                          }`}
-                        >
-                          <div>
-                            <p
-                              className="text-base sm:text-lg leading-tight"
-                              style={{ fontFamily: font.fontFamily }}
-                            >
-                              Mai &amp; Hà Phương
-                            </p>
-                            <p className="text-[10px] sm:text-[11px] text-on-surface-variant font-normal mt-0.5">
-                              {font.name} • {font.subtitle}
-                            </p>
-                          </div>
-                          {selectedFont === font.id && (
-                            <span className="material-symbols-outlined text-[18px] text-primary">
-                              check
-                            </span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
                 {/* Volume Control Box */}
                 <div className="flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-1 sm:py-1.5 bg-surface-container-low/90 rounded-xl border border-surface-container-high/60 shadow-sm">
                   <button
@@ -1043,19 +289,6 @@ export default function WeddingMusicPlayer() {
                     {isMuted ? "Unmute" : "Mute"}
                   </button>
                 </div>
-
-                {/* Fullscreen Button */}
-                {/* <button
-                  className="hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-low/90 hover:bg-secondary-fixed/40 text-on-surface font-label-md text-xs font-semibold border border-surface-container-high/60 transition-colors shadow-sm shrink-0 cursor-pointer"
-                  title="Toàn màn hình sân khấu"
-                  type="button"
-                  onClick={toggleFullscreen}
-                >
-                  <span className="material-symbols-outlined text-[17px] text-secondary">
-                    {isFullscreen ? "fullscreen_exit" : "fullscreen"}
-                  </span>
-                  <span className="hidden xl:inline">Toàn Màn Hình</span>
-                </button> */}
               </div>
             </div>
           </header>
@@ -1096,139 +329,19 @@ export default function WeddingMusicPlayer() {
                       </div>
                     </div>
 
-                    {/* PRESENTATION MODE CALL-TO-ACTION CARD & STAGE SETTINGS */}
-                    <div className="bg-gradient-to-br from-primary/10 via-secondary-fixed/20 to-surface-container-low rounded-2xl p-4 sm:p-5 border border-primary/25 shadow-sm w-full lg:w-auto space-y-3.5">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-md shrink-0">
-                            <span className="material-symbols-outlined text-[24px]">
-                              slideshow
-                            </span>
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-label-sm text-[10px] sm:text-[11px] text-primary uppercase tracking-widest font-bold">
-                                Chế độ màn hình LED
-                              </p>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/15 text-primary font-label-sm text-[10px] font-bold">
-                                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
-                                Đang phát {currentTrackIndex + 1}/{MASTER_PLAYLIST.length}: {currentSong.title}
-                              </span>
-                            </div>
-                            <p className="font-title-md text-sm sm:text-base text-on-surface font-bold">
-                              Màn Hình Trình Chiếu Sân Khấu (Giao Diện Thuần Túy)
-                            </p>
-                            <p className="font-body-sm text-xs text-on-surface-variant flex items-center gap-1 mt-0.5">
-                              <span className="material-symbols-outlined text-[14px] text-secondary">
-                                autorenew
-                              </span>
-                              Tự động phát lần lượt {MASTER_PLAYLIST.length} bài &amp; lặp lại • Phím ESC để thoát
-                            </p>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={handleEnterPresentation}
-                          className="px-4 py-2.5 rounded-xl bg-primary hover:bg-[#863346] text-on-primary font-label-md text-xs sm:text-sm font-bold shadow-md transition-all shrink-0 cursor-pointer flex items-center justify-center gap-1.5 active:scale-95"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">
-                            open_in_full
-                          </span>
-                          <span>Bật Trình Chiếu</span>
-                        </button>
-                      </div>
-
-                      {/* Quick Stage Font Selector Chips */}
-                      <div className="pt-2.5 border-t border-primary/15 flex flex-col gap-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-on-surface-variant font-medium flex items-center gap-1">
-                            <span className="material-symbols-outlined text-[15px] text-primary">
-                              brush
-                            </span>
-                            <span>Phông chữ sân khấu:</span>
-                            <span className="font-bold text-primary">{activeFont.name}</span>
-                          </span>
-                          <span className="text-[11px] text-on-surface-variant/80 italic hidden sm:inline">
-                            (Màn preview sạch 100% không hiển thị thanh công cụ)
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {WEDDING_FONTS.map((font) => (
-                            <button
-                              key={font.id}
-                              type="button"
-                              onClick={() => setSelectedFont(font.id)}
-                              className={`px-2.5 py-1 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1 ${
-                                selectedFont === font.id
-                                  ? "bg-primary text-on-primary font-bold shadow-xs scale-102"
-                                  : "bg-surface-container-lowest hover:bg-surface-container border border-surface-container-high/70 text-on-surface"
-                              }`}
-                            >
-                              <span
-                                className="text-sm"
-                                style={{ fontFamily: font.fontFamily }}
-                              >
-                                Mai &amp; Hà Phương
-                              </span>
-                              {selectedFont === font.id && (
-                                <span className="material-symbols-outlined text-[13px]">
-                                  check
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-
-                        {/* Phông chữ Ngày Cưới (Date Typography Selector) */}
-                        <div className="pt-2 border-t border-primary/10 flex flex-col gap-1.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-on-surface-variant font-medium flex items-center gap-1">
-                              <span className="material-symbols-outlined text-[15px] text-primary">
-                                calendar_month
-                              </span>
-                              <span>Phông chữ ngày cưới:</span>
-                              <span className="font-bold text-primary">{activeDateFont.name}</span>
-                            </span>
-                            <span className="text-[11px] text-on-surface-variant/70 hidden sm:inline">
-                              {activeDateFont.subtitle}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {WEDDING_DATE_FONTS.map((font) => (
-                              <button
-                                key={font.id}
-                                type="button"
-                                onClick={() => setSelectedDateFont(font.id)}
-                                className={`px-2.5 py-1 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5 ${
-                                  selectedDateFont === font.id
-                                    ? "bg-primary text-on-primary font-bold shadow-xs scale-102"
-                                    : "bg-surface-container-lowest hover:bg-surface-container border border-surface-container-high/70 text-on-surface"
-                                }`}
-                              >
-                                <span
-                                  className="text-xs tracking-wider"
-                                  style={{
-                                    fontFamily: font.dateFontFamily,
-                                    fontWeight: font.dateWeight,
-                                  }}
-                                >
-                                  28.10.2026
-                                </span>
-                                <span className="text-[10px] opacity-80">
-                                  ({font.name})
-                                </span>
-                                {selectedDateFont === font.id && (
-                                  <span className="material-symbols-outlined text-[13px]">
-                                    check
-                                  </span>
-                                )}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                    {/* NOW PLAYING SUMMARY BADGE */}
+                    <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-primary/10 border border-primary/20 text-primary shrink-0">
+                      <span className="relative flex h-2.5 w-2.5 shrink-0">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
+                      </span>
+                      <div className="text-xs sm:text-sm">
+                        <span className="font-bold">
+                          Bài {currentTrackIndex + 1}/{MASTER_PLAYLIST.length}:
+                        </span>{" "}
+                        <span className="font-medium text-on-surface">
+                          {currentSong.title}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1768,8 +881,6 @@ export default function WeddingMusicPlayer() {
             </div>
           </div>
         </footer>
-      </>
-      )}
     </div>
   );
 }
