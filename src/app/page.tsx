@@ -312,7 +312,7 @@ export default function WeddingMusicPlayer() {
                           <span className="material-symbols-outlined text-[15px] sm:text-[16px] text-primary">
                             calendar_today
                           </span>{" "}
-                          Thứ Tư, 28/10/2026 • 08:00 - 12:00 • Grand Ballroom
+                          Thứ Bảy, 02/01/2027 • 08:00 - 12:00 • Grand Ballroom
                         </span>
                       </div>
 
