@@ -116,6 +116,15 @@ export const PHASES_DATA: Phase[] = [
         subtitle: "Tình Khúc Khiêu Vũ Đám Cưới",
         audioUrl: "/music/perfect-ed-sheeran.mp3",
       },
+      {
+        id: "p1-11",
+        title: "Lỡ Thương Nhau",
+        artist: "Nguyễn Hùng, Mounter (Bò Sữa Bay OST)",
+        duration: "03:54",
+        durationSec: 234,
+        subtitle: "Giai Điệu Ấm Áp • Tình Yêu Dịu Dàng",
+        audioUrl: "/music/lo-thuong-nhau.mp3",
+      },
     ],
   },
   {
